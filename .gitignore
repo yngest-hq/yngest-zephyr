@@ -1,0 +1,7 @@
+build/
+twister-out*/
+flash.bin
+__pycache__/
+.DS_Store
+# provisioning files hold Wi-Fi passwords and claim codes
+yngest_cfg.csv

@@ -1,0 +1,23 @@
+/*
+ * ESP32 DevKit V1 / NodeMCU-32S boards have a blue LED on GPIO2. Boards without one (the
+ * ESP32-DevKitC itself has only a power LED): wire GPIO2, 330 ohm resistor, LED, GND.
+ * The BOOT button (GPIO0) is sw0 already.
+ * Copyright 2026 The yngest Authors
+ * SPDX-License-Identifier: CC0-1.0
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	aliases {
+		led0 = &yngest_led;
+	};
+
+	yngest_leds {
+		compatible = "gpio-leds";
+
+		yngest_led: led_0 {
+			gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+			label = "Blue LED on GPIO2";
+		};
+	};
+};

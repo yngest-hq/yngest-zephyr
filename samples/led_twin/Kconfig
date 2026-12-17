@@ -1,0 +1,14 @@
+# Copyright 2026 The yngest Authors
+# SPDX-License-Identifier: CC0-1.0
+
+menu "led_twin sample"
+
+config LED_TWIN_FW_VERSION
+	string "Firmware version reported with every message"
+	default "0.1.0"
+
+rsource "../common/Kconfig.wifi"
+
+endmenu
+
+source "Kconfig.zephyr"

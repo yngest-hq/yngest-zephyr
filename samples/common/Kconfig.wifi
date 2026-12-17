@@ -1,0 +1,15 @@
+# Wi-Fi fallback values shared by the yngest samples.
+# Copyright 2026 The yngest Authors
+# SPDX-License-Identifier: CC0-1.0
+
+config SAMPLE_WIFI_SSID
+	string "Wi-Fi SSID (fallback)"
+	default ""
+	help
+	  Used only when settings have no yngest_cfg/wifi_ssid.
+
+config SAMPLE_WIFI_PASSWORD
+	string "Wi-Fi password (fallback)"
+	default ""
+	help
+	  Used only when settings have no yngest_cfg/wifi_pass.

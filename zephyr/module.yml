@@ -1,0 +1,9 @@
+name: yngest
+build:
+  cmake: .
+  kconfig: Kconfig
+samples:
+  - samples/wake_loop
+  - samples/led_twin
+tests:
+  - tests/unit

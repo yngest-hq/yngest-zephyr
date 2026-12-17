@@ -1,0 +1,22 @@
+/*
+ * ESP32-S3-DevKitC has only an addressable RGB LED (GPIO48). Wire a plain LED:
+ * GPIO2, 330 ohm resistor, LED, GND. The BOOT button (GPIO0) is sw0 already.
+ * Copyright 2026 The yngest Authors
+ * SPDX-License-Identifier: CC0-1.0
+ */
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	aliases {
+		led0 = &yngest_led;
+	};
+
+	yngest_leds {
+		compatible = "gpio-leds";
+
+		yngest_led: led_0 {
+			gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+			label = "Plain LED on GPIO2";
+		};
+	};
+};

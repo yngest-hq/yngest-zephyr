@@ -1,0 +1,18 @@
+sample:
+  name: yngest LED twin
+  description: The board LED follows the device twin, the button sends a reading
+common:
+  tags:
+    - yngest
+    - net
+    - mqtt
+  build_only: true
+  platform_allow:
+    - native_sim
+    - nrf7002dk/nrf5340/cpuapp
+    - esp32s3_devkitc/esp32s3/procpu
+    - esp32_devkitc/esp32/procpu
+  integration_platforms:
+    - native_sim
+tests:
+  sample.yngest.led_twin: {}

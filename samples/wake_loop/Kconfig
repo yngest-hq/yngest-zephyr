@@ -1,0 +1,20 @@
+# Copyright 2026 The yngest Authors
+# SPDX-License-Identifier: CC0-1.0
+
+menu "wake_loop sample"
+
+config WAKE_LOOP_FW_VERSION
+	string "Firmware version reported with every message"
+	default "0.1.0"
+
+config WAKE_LOOP_WAKES
+	int "Wakes before the sample stops (0: run forever)"
+	default 0
+	help
+	  For automated runs, for example native_sim in CI.
+
+rsource "../common/Kconfig.wifi"
+
+endmenu
+
+source "Kconfig.zephyr"

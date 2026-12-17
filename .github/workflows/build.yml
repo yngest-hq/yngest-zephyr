@@ -1,0 +1,85 @@
+# Builds the module in a fresh west workspace from this repository's west.yml:
+# the unit tests (and runs them) and both samples on native_sim, on every push and pull request.
+# Hardware boards on manual runs only ("Run workflow"), they need the bigger toolchains.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      boards:
+        description: "Also build the hardware boards"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  native_sim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: zws/yngest-zephyr
+      - uses: zephyrproject-rtos/action-zephyr-setup@v1
+        with:
+          base-path: zws
+          app-path: yngest-zephyr
+          toolchains: arm-zephyr-eabi
+      - name: unit tests
+        working-directory: zws
+        run: |
+          west build -p -b native_sim -d build/unit yngest-zephyr/tests/unit
+          timeout 120 ./build/unit/zephyr/zephyr.exe
+      - name: build samples
+        working-directory: zws
+        run: |
+          west build -p -b native_sim -d build/led_twin yngest-zephyr/samples/led_twin
+          west build -p -b native_sim -d build/wake_loop yngest-zephyr/samples/wake_loop
+
+  boards:
+    if: github.event_name == 'workflow_dispatch' && inputs.boards
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: nrf7002dk/nrf5340/cpuapp
+            west: --sysbuild
+            toolchains: arm-zephyr-eabi
+            blobs: ""
+            # The nRF70 firmware patch is a click-through blob: CI proves the build, flashable
+            # images come from a local build after "west blobs fetch nrf_wifi".
+            extra: -DCONFIG_BUILD_ONLY_NO_BLOBS=y
+          - board: esp32s3_devkitc/esp32s3/procpu
+            west: ""
+            toolchains: xtensa-espressif_esp32s3_zephyr-elf
+            blobs: hal_espressif
+            extra: ""
+          - board: esp32_devkitc/esp32/procpu
+            west: ""
+            toolchains: xtensa-espressif_esp32_zephyr-elf
+            blobs: hal_espressif
+            extra: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: zws/yngest-zephyr
+      - uses: zephyrproject-rtos/action-zephyr-setup@v1
+        with:
+          base-path: zws
+          app-path: yngest-zephyr
+          toolchains: ${{ matrix.toolchains }}
+      - name: blobs
+        if: matrix.blobs != ''
+        working-directory: zws
+        run: west blobs fetch ${{ matrix.blobs }}
+      - name: build samples
+        working-directory: zws
+        run: |
+          west build -p ${{ matrix.west }} -b ${{ matrix.board }} -d build/wake_loop yngest-zephyr/samples/wake_loop -- ${{ matrix.extra }}
+          west build -p ${{ matrix.west }} -b ${{ matrix.board }} -d build/led_twin yngest-zephyr/samples/led_twin -- ${{ matrix.extra }}

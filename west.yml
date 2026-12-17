@@ -1,0 +1,43 @@
+# West manifest for a workspace with only what the yngest samples need.
+#
+#   west init -m https://github.com/yngest-hq/yngest-zephyr --mr main yngest-workspace
+#   cd yngest-workspace && west update
+#
+# Already have a Zephyr workspace? Add yngest as a project to your own west.yml instead
+# (see README.md), the module is found through zephyr/module.yml.
+# SPDX-License-Identifier: Apache-2.0
+
+manifest:
+  version: "1.2"
+
+  self:
+    path: yngest-zephyr
+
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.5.0
+      import:
+        name-allowlist:
+          # crypto and TLS
+          - mbedtls
+          - tf-psa-crypto
+          - tf-psa-crypto-drivers
+          # Arm Cortex-M
+          - cmsis
+          - cmsis_6
+          # Nordic nRF5340 and nRF70 Wi-Fi
+          - hal_nordic
+          - nrf_wifi
+          - hostap
+          # nRF5340 network core: Bluetooth controller over IPC (the app core's entropy source)
+          - open-amp
+          - libmetal
+          # Espressif ESP32
+          - hal_espressif
+          # bootloader, for builds with MCUboot
+          - mcuboot

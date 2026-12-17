@@ -1,0 +1,15 @@
+# Sysbuild options shared by the yngest samples.
+# Copyright 2026 The yngest Authors
+# SPDX-License-Identifier: CC0-1.0
+
+source "share/sysbuild/Kconfig"
+
+config NET_CORE_BOARD
+	string
+	default "nrf7002dk/nrf5340/cpunet" if $(BOARD) = "nrf7002dk"
+	default "nrf5340dk/nrf5340/cpunet" if $(BOARD) = "nrf5340dk"
+
+config NET_CORE_IMAGE_HCI_IPC
+	bool "Bluetooth controller (hci_ipc) on the network core, the entropy source of the app core"
+	default y
+	depends on NET_CORE_BOARD != ""
