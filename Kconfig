@@ -32,6 +32,13 @@ menuconfig YNGEST
 	  MQTT over TLS with the device certificate, a device twin for sleeping devices,
 	  and readings kept in flash until the server acknowledged them.
 
+# Zephyr waits 2 s for a DNS answer. On a slow network the first lookup of a name (a cold cache
+# in the router) takes longer, and the device lost its enrolment and many wakes to it. 10 s,
+# asked twice (Zephyr resends after NET_SOCKETS_DNS_BACKOFF_INTERVAL, 5 s), still fits in a
+# 30 s wake. An application can set its own value in prj.conf.
+configdefault NET_SOCKETS_DNS_TIMEOUT
+	default 10000 if YNGEST
+
 if YNGEST
 
 config YNGEST_MQTT_ENDPOINT

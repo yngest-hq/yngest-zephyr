@@ -3,6 +3,7 @@
  * Copyright 2026 The yngest Authors
  * SPDX-License-Identifier: Apache-2.0
  */
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -526,6 +527,50 @@ ZTEST(yngest_refusal, test_recovered_certificate_refused_again)
 	zassert_equal(yngest_refusal_on_refused(&r, T0 + 30, 1, 0), YNGEST_REFUSAL_REFUSED);
 	zassert_true(r.refused);
 	zassert_equal(yngest_refusal_wait_s(&r, T0 + 30), 3600);
+}
+
+ZTEST(yngest_refusal, test_recovery_refused_by_yngest)
+{
+	yngest_refusal_t r = {0};
+
+	zassert_equal(yngest_refusal_on_refused(&r, T0, 1, 0), YNGEST_REFUSAL_NEXT_WAKE);
+	zassert_equal(yngest_refusal_on_refused(&r, T0 + 30, 1, 0), YNGEST_REFUSAL_RECOVER);
+	/* 401 or 403 from the recovery endpoint: the refused state. */
+	zassert_true(yngest_refusal_on_recover_failed(&r, -EACCES, T0 + 31, 1, 0));
+	zassert_true(r.refused);
+	zassert_equal(yngest_refusal_wait_s(&r, T0 + 31), 3600);
+
+	/* No usable recovery key on the device: it can never recover, refused as well. */
+	memset(&r, 0, sizeof(r));
+	yngest_refusal_on_refused(&r, T0, 1, 0);
+	zassert_equal(yngest_refusal_on_refused(&r, T0, 1, 0), YNGEST_REFUSAL_RECOVER);
+	zassert_true(yngest_refusal_on_recover_failed(&r, -ENOENT, T0, 1, 0));
+	zassert_true(r.refused);
+}
+
+/* First board run, 17 Dec 2026: the recovery could not resolve the device endpoint, and the
+ * board dropped its readings as if yngest had refused it. */
+ZTEST(yngest_refusal, test_recovery_without_answer_is_no_refusal)
+{
+	int no_verdict[] = {-EHOSTUNREACH, -ETIMEDOUT, -ECONNREFUSED, -ECONNRESET, -EAGAIN,
+			    -EALREADY, -EBADMSG, -ENOMEM};
+
+	for (size_t i = 0; i < ARRAY_SIZE(no_verdict); i++) {
+		yngest_refusal_t r = {0};
+
+		zassert_equal(yngest_refusal_on_refused(&r, T0, 1, 0), YNGEST_REFUSAL_NEXT_WAKE);
+		zassert_equal(yngest_refusal_on_refused(&r, T0 + 30, 1, 0), YNGEST_REFUSAL_RECOVER);
+		zassert_false(yngest_refusal_on_recover_failed(&r, no_verdict[i], T0 + 31, 1, 0),
+			      "err %d", no_verdict[i]);
+		zassert_false(r.refused, "err %d", no_verdict[i]);
+		zassert_equal(yngest_refusal_wait_s(&r, T0 + 31), 0);
+		/* The next refusal (next wake) tries the recovery again instead of giving up. */
+		zassert_equal(yngest_refusal_on_refused(&r, T0 + 60, 1, 0), YNGEST_REFUSAL_RECOVER,
+			      "err %d", no_verdict[i]);
+		/* This time yngest answers 401: refused. */
+		zassert_true(yngest_refusal_on_recover_failed(&r, -EACCES, T0 + 61, 1, 0));
+		zassert_true(r.refused);
+	}
 }
 
 ZTEST(yngest_refusal, test_hash)

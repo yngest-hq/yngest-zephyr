@@ -1,14 +1,20 @@
 # yngest for Zephyr
 
-yngest aims to make secure IoT development easy for AI agents. Agents already build the app, the database and the website. Once a physical device is part of the product, they also need the parts that are easy to leave out and hard to add later: an identity for every device, certificates that renew, signed updates, and a connection that keeps working for years in the field.
+yngest gives you time to market and security for the IoT products you build with AI agents. Agents already build the app, the database and the website. Once a physical device is part of the product, they also need the parts that are easy to leave out and hard to add later: an identity for every device, certificates that renew, signed updates, and a connection that keeps working for years in the field.
 
-yngest puts these parts into one service between your devices and your own database. Your agent sets it up through MCP, and the steps that change your devices wait for your passkey: firmware updates, new data routes, deletions and revokes every time, settings and new devices unless you trusted the agent for an hour in that project. Each device makes its own key on the chip and gets its own certificate. A device twin carries settings to a device that sleeps, a buffer takes the peaks before they reach your database, and signed firmware updates arrive over the air. Your data lands in your own database; yngest holds it only briefly on the way.
+yngest puts these parts into one service between your devices and your own database. Your agent sets it up through MCP, and the steps that change your devices wait for your passkey: firmware updates, new data routes, deletions and revokes every time, settings and new devices unless you trusted the agent for an hour in that project. Each device makes its own key on the chip and gets its own certificate. A device twin carries settings to a device that sleeps, a buffer takes the peaks before they reach your database, and signed firmware updates arrive over the air (in this Zephyr module from version 0.2.0). Your data lands in your own database; yngest holds it only briefly on the way.
 
 This module is the device side of [yngest](https://yngest.com) for Zephyr: the secure link between your Zephyr device and the software your agent built.
 
 It gives every device its own key, made on the chip with PSA Crypto and never readable, enrols it with a one-time claim code, keeps a device twin so your app can read and change settings while the device sleeps, keeps readings in flash until the server acknowledged them, renews its certificate with a new key, recovers after the certificate expired while the device was off, and reconnects with backoff and jitter. One module reaches every Zephyr board with a network: Nordic, STM32, NXP, Infineon, Silicon Labs and ESP32 under Zephyr. Signed firmware updates (MCUboot) follow in a later version.
 
-Status: **alpha**, the public API matches the yngest ESP-IDF component and may still change. Zephyr 4.5 or newer. Questions, trouble or want help setting up? Write to hello@yngest.com.
+Status: **alpha, for the bench.** The public API matches the yngest ESP-IDF component and may still change. Zephyr 4.5 or newer. Questions, trouble or want help setting up? Write to hello@yngest.com.
+
+Version 0.1.0 is for building and testing your product, not yet for devices in the field:
+
+- **No updates over the air yet.** Signed firmware updates with MCUboot follow in 0.2.0. Until then a new firmware goes over USB.
+- **No wake guard yet.** The ESP-IDF component ends a wake that hangs and starts over; here it follows in 0.2.0, on Zephyr's task watchdog.
+- **Key storage depends on the board.** On boards without TF-M, such as the ESP32 boards, Zephyr encrypts the stored key with a key made from the device id: that protects against a copied file, not against someone who reads the flash. For products use a board built with TF-M (for example the nRF5340 of the nRF7002 DK) or flash encryption.
 
 | Sample | What it shows |
 |---|---|
@@ -22,7 +28,7 @@ Status: **alpha**, the public API matches the yngest ESP-IDF component and may s
 | `native_sim` | the host network (native offloaded sockets) | yes, and run end to end against a yngest server | yes (it is the host) |
 | `nrf7002dk/nrf5340/cpuapp` | nRF7002 Wi-Fi, build with `--sysbuild` (see below) | yes | not yet |
 | `esp32s3_devkitc/esp32s3/procpu` | ESP32-S3 Wi-Fi | yes | not yet |
-| `esp32_devkitc/esp32/procpu` | ESP32 Wi-Fi (classic ESP32, 4 MB flash, no PSRAM needed) | yes | not yet |
+| `esp32_devkitc/esp32/procpu` | ESP32 Wi-Fi (classic ESP32, 4 MB flash, no PSRAM needed) | yes | yes, ESP32-DevKitC: enrolment, twin, readings, button, renewal, power cut, revoke |
 
 Any other Zephyr board with a TCP/IP network, a flash storage partition and an entropy source should work: add `CONFIG_YNGEST=y` and the network of your board. Boards that are not in the table are untested.
 
@@ -31,7 +37,7 @@ Any other Zephyr board with a TCP/IP network, a flash storage partition and an e
 1. Sets the clock with SNTP before the first TLS connection and refuses to connect with a clock in 1970.
 2. On the first boot: makes an ECDSA P-256 key with PSA Crypto (persistent, sign only, not exportable), builds a certificate request and sends only that, with the one-time claim code, to `POST /device/v1/certificates`. Stores the certificate in Zephyr settings. The enrolment also registers the public part of the recovery key (below).
 3. If the certificate expired while the device was off: recovers it (below) before connecting. Inside the renewal window, or when yngest asked for it: renews it (below).
-4. Connects over MQTT with TLS and its client certificate. The TLS stack signs through the PSA key id, so the private key never leaves PSA. Trusts only the private yngest device roots (current and reserve), never a public CA. Exponential backoff with full jitter (base 1 s, cap 60 s, until the timeout you pass). If yngest refuses the certificate (MQTT CONNACK 4 or 5: the device was revoked or deleted), the wake stops at once with `-EACCES`. After a second refusal in a row the module tries the recovery key once; if that is refused too, the device enters the refused state, kept in settings: `yngest_refused()` is true, the queued readings are dropped, `yngest_send()` queues nothing, and the device tries to connect only after 1 hour, then 2, 4, up to once every 24 hours. Your app gets `YNGEST_EVENT_REFUSED` through `yngest_on_event()` and should sleep `yngest_refused_wait_s()` (both samples do; `led_twin` flashes three times). Any accepted connection ends the state; so does a new claim code (`yngest cfg set claim_code ...`, then reboot: the board enrols as a new device) or `yngest identity erase`.
+4. Connects over MQTT with TLS and its client certificate. The TLS stack signs through the PSA key id, so the private key never leaves PSA. Trusts only the private yngest device roots (current and reserve), never a public CA. Exponential backoff with full jitter (base 1 s, cap 60 s, until the timeout you pass). If yngest refuses the certificate (MQTT CONNACK 4 or 5: the device was revoked or deleted), the wake stops at once with `-EACCES`. After a second refusal in a row the module tries the recovery key once; if yngest refuses that too (HTTP 401 or 403), the device enters the refused state, kept in settings: `yngest_refused()` is true, the queued readings are dropped, `yngest_send()` queues nothing, and the device tries to connect only after 1 hour, then 2, 4, up to once every 24 hours. Your app gets `YNGEST_EVENT_REFUSED` through `yngest_on_event()` and should sleep `yngest_refused_wait_s()` (both samples do; `led_twin` flashes three times). Any accepted connection ends the state; so does a new claim code (`yngest cfg set claim_code ...`, then reboot: the board enrols as a new device) or `yngest identity erase`. A recovery that gets no answer from yngest (no DNS, no network, a server error, a rate limit) is no refusal: the readings stay queued and the recovery is tried again after the next refusal.
 5. Subscribes to its twin delta, asks for it, hands it to your callback, reports the applied version, firmware version, security posture and hardware (SoC, flash size, board).
 6. Sends queued readings with `msg_id`, `ts` and `fw`, waits for every acknowledgement, keeps what was not acknowledged (at least 16 readings, across reboots).
 7. Disconnects, then renews if yngest asked for it during this wake. Your app sleeps until the next wake.
@@ -191,6 +197,7 @@ Between wakes, the samples sleep with `k_sleep()`, so the SoC idles in its low-p
 | `CONFIG_YNGEST_SNTP_SERVER` | `pool.ntp.org` | Turn `CONFIG_YNGEST_SNTP` off if your app sets the clock itself |
 | `CONFIG_YNGEST_SNTP_INTERVAL_S` | 3600 | Seconds between clock syncs (300 to 86400) |
 | `CONFIG_YNGEST_BACKOFF_BASE_MS`, `_CAP_MS` | 1000, 60000 | Reconnect backoff |
+| `CONFIG_NET_SOCKETS_DNS_TIMEOUT` | 10000 with the module (Zephyr: 2000) | DNS wait in milliseconds. Zephyr asks again after 5 s. Slow networks often need more than 2 s for the first lookup of a name |
 | `CONFIG_YNGEST_SEC_TAG_BASE` | 7960 | TLS credential tags the SDK uses (this one and the next) |
 | `CONFIG_YNGEST_KEY_ID` | `0x30796700` | PSA key ids: this one and the next for the device key (renewal switches between them), the one after for the recovery key |
 
@@ -198,7 +205,7 @@ Between wakes, the samples sleep with `k_sleep()`, so the SoC idles in its low-p
 
 The samples reserve a TLS heap of 32 KB (`CONFIG_MBEDTLS_HEAP_SIZE`); enrolment, the mutual TLS connection and a renewal peak at 16 KB, because only one connection is open at a time. The SDK itself takes up to 13 KB of the system heap while it enrols or renews, and 2 KB otherwise.
 
-On the classic ESP32 the Wi-Fi driver, the TLS heap and the system heap share the first 192 KB of data RAM. The samples use 180 KB of it: 88 KB system heap (the Wi-Fi driver and the SDK allocate from it), 32 KB TLS heap, the rest is data and buffers. `boards/esp32_devkitc_procpu.conf` of the samples shows what was reduced for that.
+On the classic ESP32 the Wi-Fi driver, the TLS heap and the system heap share the first 192 KB of data RAM. The samples use 180 KB of it: 88 KB system heap (the Wi-Fi driver and the SDK allocate from it), 32 KB TLS heap, the rest is data and buffers. `boards/esp32_devkitc_procpu.conf` of the samples shows what was reduced for that. Measured on an ESP32-DevKitC with Wi-Fi, mutual TLS and a renewal: system heap peak 50,280 of 88,000 bytes, TLS heap peak 15,724 of 32,768, main stack 4,736 of 8,192, flat over 40 minutes.
 
 To measure your own board, build a sample with the diagnostics and ask on the console with `kernel heap`, `mbedtls heap` and `kernel thread stacks`:
 
@@ -221,6 +228,8 @@ west build -b esp32_devkitc/esp32/procpu yngest-zephyr/samples/led_twin -- -DEXT
 | `cannot reach ...:8443` with your own server | Server name or IP, firewall (TCP 8443 and 8883), and the device root of that server |
 | `msg_id` jumps after a reset | By design, see above. No reading is lost |
 | `no Wi-Fi SSID` | `yngest cfg set wifi_ssid ...`, 2.4 GHz network for the ESP32 boards |
+| `cannot resolve device.eu.yngest.com (-101)` | The DNS server did not answer in time. The readings stay queued for the next wake. If it happens on most wakes, raise `CONFIG_NET_SOCKETS_DNS_TIMEOUT` or use another network |
+| The console stops answering after a second `net dns` query from the shell (classic ESP32) | Known issue of the shell command, seen once: reset the board. The module and the samples never use it |
 | `WARNING: Using an insecure PSA ITS encryption key provider.` at start | Zephyr encrypts the stored keys with a key made from the device id, which protects against a copied file, not against someone who reads the flash of your board. For products use a board with TF-M, or flash encryption |
 
 ## Help

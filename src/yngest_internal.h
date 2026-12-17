@@ -185,6 +185,11 @@ yngest_refusal_step_t yngest_refusal_on_refused(yngest_refusal_t *r, int64_t now
 						uint32_t rnd);
 /* The recovery did not help: enter the refused state. */
 void yngest_refusal_enter(yngest_refusal_t *r, int64_t now, uint32_t cfg_hash, uint32_t rnd);
+/* The recovery after a second refusal failed with err (a negative errno). Enters the refused
+ * state and returns true only when yngest refused the recovery (-EACCES) or the device has no
+ * usable recovery key (-ENOENT); otherwise frees the recovery attempt for the next refusal. */
+bool yngest_refusal_on_recover_failed(yngest_refusal_t *r, int err, int64_t now, uint32_t cfg_hash,
+				      uint32_t rnd);
 /* The recovery gave the device a new certificate. */
 void yngest_refusal_on_recovered(yngest_refusal_t *r);
 /* A connection was accepted: everything is forgotten. True when something changed. */

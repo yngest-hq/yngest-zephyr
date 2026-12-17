@@ -9,11 +9,14 @@
  * likely revoked or deleted. Retrying in the same wake only drains the battery:
  *   - first refusal: no more tries in this wake, try again on the next one
  *   - second refusal in a row: try the recovery key once, so a mistake on the server heals
- *   - recovery refused too: the refused state, one connection attempt after 1 hour, doubling
- *     up to 24 hours, no readings queued
+ *   - recovery refused too (yngest answers 401 or 403, or the device has no recovery key): the
+ *     refused state, one connection attempt after 1 hour, doubling up to 24 hours, no readings
+ *     queued. A recovery that fails on the network or the server decides nothing: the readings
+ *     stay and the next refusal tries the recovery again
  *   - any accepted connection ends it; so does a new claim code in settings (the device
  *     then enrols as a new device) or "yngest identity erase"
  */
+#include <errno.h>
 #include <string.h>
 
 #include "yngest_internal.h"
@@ -63,6 +66,21 @@ yngest_refusal_step_t yngest_refusal_on_refused(yngest_refusal_t *r, int64_t now
 	}
 	yngest_refusal_enter(r, now, cfg_hash, rnd);
 	return YNGEST_REFUSAL_REFUSED;
+}
+
+bool yngest_refusal_on_recover_failed(yngest_refusal_t *r, int err, int64_t now, uint32_t cfg_hash,
+				      uint32_t rnd)
+{
+	/* Only yngest's own answer (401 or 403, recovery_refused) or a device that cannot sign a
+	 * recovery at all ends in the refused state. A network error, a server error or a rate
+	 * limit says nothing about the device: the readings stay, and the next refusal tries the
+	 * recovery again, at most once per wake. */
+	if (err == -EACCES || err == -ENOENT) {
+		yngest_refusal_enter(r, now, cfg_hash, rnd);
+		return true;
+	}
+	r->recovery_tried = 0;
+	return false;
 }
 
 void yngest_refusal_on_recovered(yngest_refusal_t *r)

@@ -1130,9 +1130,11 @@ static int twin_sync(int64_t deadline)
 }
 
 /* The server refused the certificate (CONNACK 4 or 5) after a successful enrolment: no more
- * tries in this wake. A second refusal in a row tries the recovery key once; if that does not
- * help, the device enters the refused state and connects only once an hour, then up to once a
- * day. 0 only when a recovered certificate connected. */
+ * tries in this wake. A second refusal in a row tries the recovery key once; if yngest refuses
+ * that too, the device enters the refused state and connects only once an hour, then up to once
+ * a day. A recovery that never got yngest's answer (no DNS, no network, a server error) keeps
+ * the readings and is tried again after the next refusal. 0 only when a recovered certificate
+ * connected. */
 static int on_refused(int64_t deadline)
 {
 	uint32_t cfg = yngest_refusal_hash(s_cfg.claim_code);
@@ -1150,8 +1152,12 @@ static int on_refused(int64_t deadline)
 		uint32_t retry_after_s = 0;
 
 		LOG_WRN("refused twice in a row: trying the recovery key once");
-		if (sync_time_now() == 0 &&
-		    yngest_identity_recover(&s_id, s_cfg.device_endpoint, &retry_after_s) == 0) {
+		int rerr = sync_time_now() == 0
+				   ? yngest_identity_recover(&s_id, s_cfg.device_endpoint,
+							     &retry_after_s)
+				   : -ETIMEDOUT;
+
+		if (rerr == 0) {
 			yngest_refusal_on_recovered(&s_refusal);
 			save_refusal();
 			s_creds_device = false;
@@ -1167,8 +1173,18 @@ static int on_refused(int64_t deadline)
 			}
 			return err;
 		}
-		yngest_refusal_enter(&s_refusal, now_s(), cfg, sys_rand32_get());
+		bool refused = yngest_refusal_on_recover_failed(&s_refusal, rerr, now_s(), cfg,
+								sys_rand32_get());
+
 		save_refusal();
+		if (!refused) {
+			/* No answer from yngest (DNS, network, server error, rate limit): not a
+			 * refusal. The readings stay for the next wake. */
+			LOG_WRN("recovery did not reach yngest's verdict (%d): %u readings stay "
+				"queued, the recovery is tried again after the next refusal",
+				rerr, (unsigned int)s_count);
+			return -EACCES;
+		}
 	}
 	/* Readings of a refused device could never be delivered under its id: dropped, and
 	 * yngest_send() queues no new ones until the state ends. */
