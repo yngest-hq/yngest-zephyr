@@ -2,7 +2,7 @@
 
 All notable changes to the yngest Zephyr module. Versions follow [semantic versioning](https://semver.org). Before 1.0.0 a minor version may change the API.
 
-## 0.1.0 (alpha, for the bench, not released yet)
+## 0.1.0 (alpha, for the bench, 2026-12-18)
 
 First release, for the yngest public beta. For building and testing a product on the bench, not yet for devices in the field. The API matches the yngest ESP-IDF component and may still change.
 

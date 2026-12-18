@@ -1,6 +1,6 @@
 # West manifest for a workspace with only what the yngest samples need.
 #
-#   west init -m https://github.com/yngest-hq/yngest-zephyr --mr main yngest-workspace
+#   west init -m https://github.com/yngest-hq/yngest-zephyr --mr v0.1.0 yngest-workspace
 #   cd yngest-workspace && west update
 #
 # Already have a Zephyr workspace? Add yngest as a project to your own west.yml instead

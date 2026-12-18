@@ -56,14 +56,14 @@ Where the key lives: PSA persistent storage, which is TF-M on boards that build 
 
 ```bash
 pip install west
-west init -m https://github.com/yngest-hq/yngest-zephyr --mr main yngest-workspace
+west init -m https://github.com/yngest-hq/yngest-zephyr --mr v0.1.0 yngest-workspace
 cd yngest-workspace
 west update
 west packages pip --install
 west sdk install                       # Zephyr SDK, once per machine
 ```
 
-The manifest fetches Zephyr 4.5 and only the modules the samples need. ESP32 boards need the Espressif blobs once: `west blobs fetch hal_espressif`. The nRF7002 DK needs the nRF70 firmware patch: `west blobs fetch nrf_wifi`.
+Run it inside a Python virtual environment, with Git, CMake and Ninja installed as in Zephyr's Getting Started Guide; use a released CMake, not a release candidate (`pip install cmake` gives one). On Windows `west sdk install` also needs 7-Zip on the `PATH`. The manifest fetches Zephyr 4.5 and only the modules the samples need. ESP32 boards need the Espressif blobs once: `west blobs fetch hal_espressif`. The nRF7002 DK needs the nRF70 firmware patch: `west blobs fetch nrf_wifi`.
 
 ### Your own workspace
 
@@ -74,7 +74,7 @@ manifest:
   projects:
     - name: yngest-zephyr
       url: https://github.com/yngest-hq/yngest-zephyr
-      revision: main
+      revision: v0.1.0
       path: modules/lib/yngest
 ```
 
